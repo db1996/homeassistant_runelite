@@ -22,6 +22,13 @@ from .const import DOMAIN, PATCH_TYPE_DATA, CROP_TYPE_DATA, DAILY_SENSORS  # Imp
 from .patch_calculator import PatchCalculator  # Import your calculator function
 from .helpers import sanitize
 from .event import RuneliteEventEntity, event_unique_id
+from .sensors.account_base import AccountDataSensor
+from .const import (
+    COLLECTION_LOG_TABS,
+    COMBAT_ACHIEVEMENT_TIERS,
+    DIARY_TIERS,
+    QUEST_STATES,
+)
 
 import voluptuous as vol
 
@@ -39,6 +46,17 @@ SET_ENTITY_DATA_SCHEMA = vol.Schema(
         vol.Optional("completion_time"): cv.datetime,
         vol.Optional("status"): cv.string,
         vol.Optional("crop_type"): cv.string,
+        # Item id of the crop (icon), and one entry per patch location, sent by the plugin.
+        vol.Optional("crop_item_id"): vol.Coerce(int),
+        vol.Optional("patches"): [vol.Schema({
+            vol.Required("name"): cv.string,
+            vol.Optional("crop"): cv.string,
+            vol.Optional("item_id"): vol.Coerce(int),
+            vol.Optional("state"): cv.string,
+            vol.Optional("stage"): vol.Coerce(int),
+            vol.Optional("stages"): vol.Coerce(int),
+            vol.Optional("completion_time"): vol.Any(None, "", cv.datetime),
+        }, extra=vol.ALLOW_EXTRA)],
         vol.Optional("patch_type"): cv.string,
         # Farming sends -1..1; the last quest sensor sends a state name.
         vol.Optional("state"): vol.Any(
@@ -112,6 +130,73 @@ SET_MULTI_ENTITY_DATA_SCHEMA = vol.Schema(
         )
     }
 )
+
+# ---------- Account progress (sent by the plugin, read from the game) ----------
+
+_COUNT = vol.All(vol.Coerce(int), vol.Range(min=0))
+
+SET_QUESTS_SCHEMA = vol.Schema({
+    vol.Optional("username"): cv.string,
+    vol.Optional("quest_points"): _COUNT,
+    vol.Optional("quest_points_total"): _COUNT,
+    vol.Optional("quests"): [vol.Schema({
+        vol.Required("name"): cv.string,
+        vol.Required("state"): vol.All(cv.string, vol.Upper, vol.In(QUEST_STATES)),
+        vol.Optional("quest_points"): _COUNT,
+        vol.Optional("members"): cv.boolean,
+        vol.Optional("type"): cv.string,
+    }, extra=vol.ALLOW_EXTRA)],
+    # True (default): the list is the full quest list. False: only update the quests sent.
+    vol.Optional("replace", default=True): cv.boolean,
+})
+
+SET_ACHIEVEMENT_DIARIES_SCHEMA = vol.Schema({
+    vol.Optional("username"): cv.string,
+    vol.Required("diaries"): [vol.Schema({
+        vol.Required("area"): cv.string,
+        vol.Required("tier"): vol.All(cv.string, vol.Lower, vol.In(DIARY_TIERS)),
+        vol.Required("complete"): cv.boolean,
+        vol.Optional("tasks_completed"): _COUNT,
+        vol.Optional("tasks_total"): _COUNT,
+    })],
+})
+
+SET_COMBAT_ACHIEVEMENTS_SCHEMA = vol.Schema({
+    vol.Optional("username"): cv.string,
+    vol.Optional("points"): _COUNT,
+    vol.Optional("tiers"): [vol.Schema({
+        vol.Required("tier"): vol.All(cv.string, vol.Lower, vol.In(COMBAT_ACHIEVEMENT_TIERS)),
+        vol.Optional("completed"): _COUNT,
+        vol.Optional("total"): _COUNT,
+        vol.Optional("points_required"): _COUNT,
+    })],
+    vol.Optional("completed_tasks"): [cv.string],
+})
+
+COLLECTION_LOG_ITEM_SCHEMA = vol.Schema({
+    vol.Required("id"): vol.Coerce(int),
+    vol.Optional("name"): cv.string,
+    vol.Optional("quantity", default=1): _COUNT,
+})
+
+SET_COLLECTION_LOG_SCHEMA = vol.Schema({
+    vol.Optional("username"): cv.string,
+    # Totals for the whole log, as shown at the top of the collection log.
+    vol.Optional("obtained"): _COUNT,
+    vol.Optional("total"): _COUNT,
+    # Optional page data for one tab; pages are merged by name.
+    vol.Optional("tab"): vol.In(COLLECTION_LOG_TABS),
+    vol.Optional("pages"): [vol.Schema({
+        vol.Required("name"): cv.string,
+        vol.Optional("obtained"): _COUNT,
+        vol.Optional("total"): _COUNT,
+        vol.Optional("kill_count"): _COUNT,
+        vol.Optional("kill_count_name"): cv.string,
+        vol.Optional("items"): [COLLECTION_LOG_ITEM_SCHEMA],
+        vol.Optional("item_ids"): [vol.Coerce(int)],
+    })],
+    vol.Optional("replace", default=False): cv.boolean,
+})
 
 CALCULATE_FARMING_CONTRACT_SCHEMA = vol.Schema(
     {
@@ -391,9 +476,83 @@ class RuneLiteFarmingServices:
             schema=IDLE_NOTIFY_SCHEMA,
         )
 
+        # Account progress, read from the game by the plugin.
+        self.hass.services.async_register(
+            DOMAIN, "set_quests", self.async_set_quests_service, schema=SET_QUESTS_SCHEMA,
+        )
+        self.hass.services.async_register(
+            DOMAIN, "set_achievement_diaries", self.async_set_achievement_diaries_service,
+            schema=SET_ACHIEVEMENT_DIARIES_SCHEMA,
+        )
+        self.hass.services.async_register(
+            DOMAIN, "set_combat_achievements", self.async_set_combat_achievements_service,
+            schema=SET_COMBAT_ACHIEVEMENTS_SCHEMA,
+        )
+        self.hass.services.async_register(
+            DOMAIN, "set_collection_log", self.async_set_collection_log_service,
+            schema=SET_COLLECTION_LOG_SCHEMA,
+        )
+
     def get_default_username(self) -> str:
         """Get the default username from the config entry."""
         return self.config_entry.data.get("username", "").replace(" ", "_").lower()
+
+    # ---------- account progress ----------
+
+    def _account_sensor(self, service: ServiceCall, key: str):
+        """Find an account-progress sensor by its key for the service's (or the default) username."""
+        username = (service.data.get("username") or self.get_default_username()).replace(" ", "_").lower()
+        unique_id = sanitize(f"runelite_{username}_{key}")
+        for entry_data in self.hass.data.get(DOMAIN, {}).values():
+            entity = entry_data.get("entities", {}).get(unique_id)
+            if isinstance(entity, AccountDataSensor):
+                return entity
+        _LOGGER.warning("Sensor '%s' not found for username '%s'", key, username)
+        return None
+
+    @staticmethod
+    def _payload(service: ServiceCall) -> dict:
+        return {k: v for k, v in service.data.items() if k != "username"}
+
+    async def async_set_quests_service(self, service: ServiceCall) -> None:
+        sensor = self._account_sensor(service, "quests")
+        if sensor:
+            await sensor.update_data(self._payload(service))
+
+    async def async_set_achievement_diaries_service(self, service: ServiceCall) -> None:
+        sensor = self._account_sensor(service, "achievement_diaries")
+        if sensor:
+            await sensor.update_data(self._payload(service))
+
+    async def async_set_combat_achievements_service(self, service: ServiceCall) -> None:
+        sensor = self._account_sensor(service, "combat_achievements")
+        if sensor:
+            await sensor.update_data(self._payload(service))
+
+    async def async_set_collection_log_service(self, service: ServiceCall) -> None:
+        data = self._payload(service)
+        tab = data.get("tab")
+        if tab and ("pages" in data or data.get("replace")):
+            tab_sensor = self._account_sensor(service, f"collection_log_{sanitize(tab)}")
+            if tab_sensor:
+                await tab_sensor.update_data({"pages": data.get("pages", []), "replace": data.get("replace", False)})
+
+        summary = self._account_sensor(service, "collection_log")
+        if not summary:
+            return
+        update = {k: data[k] for k in ("obtained", "total") if k in data}
+        # Per-tab counts, from whatever pages each tab sensor has synced so far.
+        tabs = {}
+        for t in COLLECTION_LOG_TABS:
+            tab_sensor = self._account_sensor(service, f"collection_log_{sanitize(t)}")
+            if tab_sensor:
+                tabs[t] = {
+                    "obtained": tab_sensor.extra_state_attributes.get("obtained", 0),
+                    "total": tab_sensor.extra_state_attributes.get("total", 0),
+                    "pages_synced": tab_sensor.extra_state_attributes.get("pages_synced", 0),
+                }
+        update["tabs"] = tabs
+        await summary.update_data(update)
     
     def _make_patch_handler(self, patch_type, is_contract, needs_crop):
         async def handler(service):
@@ -413,6 +572,10 @@ class RuneLiteFarmingServices:
             if update_data is None:
                 _LOGGER.warning("Could not calculate patch for %s.", patch_type)
                 return
+            # Planted by hand: the plugin's crop icon and per-location list no longer apply.
+            update_data["crop_item_id"] = None
+            if not is_contract:
+                update_data["patches"] = None
             await self.async_update_entity_data(entity_id, update_data)
         return handler
     
@@ -546,6 +709,7 @@ class RuneLiteFarmingServices:
         if(update_data is None):
             _LOGGER.warning("Could not calculate farming contract.")
             return
+        update_data["crop_item_id"] = None
         await self.async_update_entity_data(entity_id, update_data)
 
     async def async_set_farming_tick_offset_service(self, service: ServiceCall) -> None:

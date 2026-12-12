@@ -4,8 +4,9 @@ from datetime import datetime, timezone
 from ..helpers import sanitize
 from custom_components.runelite.const import DOMAIN
 from homeassistant.helpers.entity import DeviceInfo
+from .completion_timer import CompletionTimerMixin
 
-class CompostBinSensor(SensorEntity, RestoreEntity):
+class CompostBinSensor(CompletionTimerMixin, SensorEntity, RestoreEntity):
     """Representation of compost bin status for a specific user."""
 
     def __init__(self, username: str) -> None:
@@ -59,10 +60,13 @@ class CompostBinSensor(SensorEntity, RestoreEntity):
                 except ValueError:
                     self._completion_time = None
     
+        self._schedule_ready()
+
     async def async_update(self) -> None:
         pass
 
     async def update_data(self, data: dict) -> None:
         self._completion_time = data.get("completion_time", self._completion_time)
         self._status = data.get("status", self._status)
+        self._schedule_ready()
         self.async_schedule_update_ha_state()

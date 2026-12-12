@@ -157,7 +157,7 @@ PATCH_TYPE_DATA = {
         "growth_ticks": ["*:00", "*:10", "*:20", "*:30", "*:40", "*:50"],
     },
     "fruit_tree": {
-        "has_farming_contract": False,
+        "has_farming_contract": True,
         "cycle_length_minutes": 160,
         "global_cycles": 6,
         "growth_ticks": [
@@ -230,6 +230,41 @@ PATCH_TYPE_DATA = {
         "cycle_length_minutes": 10,
         "growth_ticks": ["*:00", "*:10", "*:20", "*:30", "*:40", "*:50"],
     },
+    "hops": {
+        "has_farming_contract": False,
+        "cycle_length_minutes": 10,
+        "growth_ticks": ["*:00", "*:10", "*:20", "*:30", "*:40", "*:50"],
+    },
+    "grape": {
+        "has_farming_contract": False,
+        "cycle_length_minutes": 5,
+        "global_cycles": 7,
+        "growth_ticks": ["*:00", "*:05", "*:10", "*:15", "*:20", "*:25", "*:30", "*:35", "*:40", "*:45", "*:50", "*:55"],
+    },
+    "belladonna": {
+        "has_farming_contract": False,
+        "cycle_length_minutes": 80,
+        "global_cycles": 4,
+        "growth_ticks": ["00:00", "01:20", "02:40", "04:00", "05:20", "06:40", "08:00", "09:20", "10:40", "12:00", "13:20", "14:40", "16:00", "17:20", "18:40", "20:00", "21:20", "22:40"],
+    },
+    "crystal_tree": {
+        "has_farming_contract": False,
+        "cycle_length_minutes": 80,
+        "global_cycles": 6,
+        "growth_ticks": ["00:00", "01:20", "02:40", "04:00", "05:20", "06:40", "08:00", "09:20", "10:40", "12:00", "13:20", "14:40", "16:00", "17:20", "18:40", "20:00", "21:20", "22:40"],
+    },
+    "celastrus": {
+        "has_farming_contract": True,
+        "cycle_length_minutes": 160,
+        "global_cycles": 5,
+        "growth_ticks": ["00:00", "02:40", "05:20", "08:00", "10:40", "13:20", "16:00", "18:40", "21:20"],
+    },
+    "calquat": {
+        "has_farming_contract": False,
+        "cycle_length_minutes": 160,
+        "global_cycles": 8,
+        "growth_ticks": ["00:00", "02:40", "05:20", "08:00", "10:40", "13:20", "16:00", "18:40", "21:20"],
+    },
 }
 
 CROP_TYPE_DATA = {
@@ -254,6 +289,13 @@ CROP_TYPE_DATA = {
     "jangerberry": {"patch_type": "bush", "cycles": 8},
     "whiteberry": {"patch_type": "bush", "cycles": 8},
     "poison_ivy": {"patch_type": "bush", "cycles": 8},
+    "barley": {"patch_type": "hops", "cycles": 4},
+    "hammerstone": {"patch_type": "hops", "cycles": 4},
+    "asgarnian": {"patch_type": "hops", "cycles": 5},
+    "jute": {"patch_type": "hops", "cycles": 5},
+    "yanillian": {"patch_type": "hops", "cycles": 6},
+    "krandorian": {"patch_type": "hops", "cycles": 7},
+    "wildblood": {"patch_type": "hops", "cycles": 8},
 }
 
 # Event entities: key -> (name, icon, event types)
@@ -276,3 +318,30 @@ DAILY_SENSORS = [
     "arrows",
     "dynamite"
 ]
+# ---------- Account progress (quests, diaries, combat achievements, collection log) ----------
+
+QUEST_STATES = ["NOT_STARTED", "IN_PROGRESS", "FINISHED"]
+
+# Achievement diary areas, in the order the in-game journal lists them.
+DIARY_AREAS = [
+    "Ardougne",
+    "Desert",
+    "Falador",
+    "Fremennik",
+    "Kandarin",
+    "Karamja",
+    "Kourend & Kebos",
+    "Lumbridge & Draynor",
+    "Morytania",
+    "Varrock",
+    "Western Provinces",
+    "Wilderness",
+]
+DIARY_TIERS = ["easy", "medium", "hard", "elite"]
+
+# Combat achievement tiers, lowest first. Point thresholds are sent by the plugin,
+# because Jagex has changed them before.
+COMBAT_ACHIEVEMENT_TIERS = ["easy", "medium", "hard", "elite", "master", "grandmaster"]
+
+# Collection log top-level tabs. Each gets its own sensor so no single sensor gets too big.
+COLLECTION_LOG_TABS = ["Bosses", "Raids", "Clues", "Minigames", "Other"]

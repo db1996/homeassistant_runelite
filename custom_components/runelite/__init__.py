@@ -8,6 +8,7 @@ from homeassistant.core import HomeAssistant
 from .services import RuneLiteFarmingServices  # Import the service registration function
 from homeassistant.helpers import config_validation as cv
 from .coordinator import OsrsHighscoresCoordinator
+from .notices import async_show_new_notices
 
 from .const import DOMAIN
 
@@ -48,6 +49,11 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 async def async_setup(hass: HomeAssistant, config: dict):
     """Set up the RuneLite Farming component (for YAML import)."""
+    # Runs once per start. Without config entries yet, this is a fresh install
+    # and the update notices don't apply.
+    fresh_install = not hass.config_entries.async_entries(DOMAIN)
+    await async_show_new_notices(hass, fresh_install)
+
     if DOMAIN in config:
         for entry_config in config[DOMAIN]:
             hass.async_create_task(

@@ -54,6 +54,14 @@ set_entity_data:
             - flower
             - mushroom
             - potato_cactus
+            - redwood
+            - seaweed
+            - hops
+            - grape
+            - belladonna
+            - crystal_tree
+            - celastrus
+            - calquat
     crop_type:
       required: false
       name: Crop Type
@@ -82,6 +90,30 @@ set_entity_data:
             - cabbage
             - tomato
             - sweetcorn
+            - barley
+            - hammerstone
+            - asgarnian
+            - jute
+            - yanillian
+            - krandorian
+            - wildblood
+    crop_item_id:
+      required: false
+      name: Crop item ID
+      description: Item id of the crop growing (used for its icon). Farming patches and the farming contract.
+      example: 257
+      selector:
+        number:
+          min: 0
+          max: 100000
+          mode: box
+    patches:
+      required: false
+      name: Patch locations
+      description: "One entry per patch location of this type: name, and optionally crop, item_id, state (growing, harvestable, diseased, dead, empty), stage, stages and completion_time."
+      example: '[{"name": "Catherby", "crop": "Ranarr", "item_id": 257, "state": "growing", "stage": 2, "stages": 4, "completion_time": "2026-12-13T10:20:00+00:00"}]'
+      selector:
+        object:
     completion_time:
       required: false
       name: Completion Time
@@ -199,6 +231,14 @@ calculate_patch_or_crop:
             - flower
             - mushroom
             - potato_cactus
+            - redwood
+            - seaweed
+            - hops
+            - grape
+            - belladonna
+            - crystal_tree
+            - celastrus
+            - calquat
     crop_type:
       required: false
       name: Crop Type
@@ -227,6 +267,13 @@ calculate_patch_or_crop:
             - cabbage
             - tomato
             - sweetcorn
+            - barley
+            - hammerstone
+            - asgarnian
+            - jute
+            - yanillian
+            - krandorian
+            - wildblood
 calculate_farming_contract:
   name: Calculate Farming Contract
   description: Calculates the farming contract completion time by patch/crop.
@@ -256,6 +303,14 @@ calculate_farming_contract:
             - flower
             - mushroom
             - potato_cactus
+            - redwood
+            - seaweed
+            - hops
+            - grape
+            - belladonna
+            - crystal_tree
+            - celastrus
+            - calquat
     crop_type:
       required: false
       name: Crop Type
@@ -284,6 +339,13 @@ calculate_farming_contract:
             - cabbage
             - tomato
             - sweetcorn
+            - barley
+            - hammerstone
+            - asgarnian
+            - jute
+            - yanillian
+            - krandorian
+            - wildblood
 
 set_farming_tick_offset:
   name: Set Farming Tick Offset
@@ -443,6 +505,13 @@ allotment_patch:
             - cabbage
             - tomato
             - sweetcorn
+            - barley
+            - hammerstone
+            - asgarnian
+            - jute
+            - yanillian
+            - krandorian
+            - wildblood
             - strawberry
             - watermelon
             - snape_grass
@@ -523,6 +592,13 @@ farming_contract_allotment:
             - cabbage
             - tomato
             - sweetcorn
+            - barley
+            - hammerstone
+            - asgarnian
+            - jute
+            - yanillian
+            - krandorian
+            - wildblood
             - strawberry
             - watermelon
             - snape_grass
@@ -616,6 +692,83 @@ farming_contract_tree:
             - magic
 farming_contract_redwood:
   name: Calculate Farming Contract Redwood
+  description: The farming contract completion time is calculated
+  fields:
+    username:
+      name: Username
+      description: The username of the player. If you only use one account, there is no need to fill this in
+      selector:
+        text:
+hops_patch:
+  name: Calculate Hops Patch
+  description: The hops patch completion time is calculated
+  fields:
+    username:
+      name: Username
+      description: The username of the player. If you only use one account, there is no need to fill this in
+      selector:
+        text:
+    crop_type:
+      required: true
+      name: Hop type
+      description: The type of hops
+      selector:
+        select:
+          options:
+            - barley
+            - hammerstone
+            - asgarnian
+            - jute
+            - yanillian
+            - krandorian
+            - wildblood
+grape_patch:
+  name: Calculate Grape Patch
+  description: The grape vine completion time is calculated
+  fields:
+    username:
+      name: Username
+      description: The username of the player. If you only use one account, there is no need to fill this in
+      selector:
+        text:
+belladonna_patch:
+  name: Calculate Belladonna Patch
+  description: The belladonna patch completion time is calculated
+  fields:
+    username:
+      name: Username
+      description: The username of the player. If you only use one account, there is no need to fill this in
+      selector:
+        text:
+crystal_tree_patch:
+  name: Calculate Crystal Tree Patch
+  description: The crystal tree patch completion time is calculated
+  fields:
+    username:
+      name: Username
+      description: The username of the player. If you only use one account, there is no need to fill this in
+      selector:
+        text:
+celastrus_patch:
+  name: Calculate Celastrus Patch
+  description: The celastrus patch completion time is calculated
+  fields:
+    username:
+      name: Username
+      description: The username of the player. If you only use one account, there is no need to fill this in
+      selector:
+        text:
+calquat_patch:
+  name: Calculate Calquat Patch
+  description: The calquat patch completion time is calculated
+  fields:
+    username:
+      name: Username
+      description: The username of the player. If you only use one account, there is no need to fill this in
+      selector:
+        text:
+farming_contract_celastrus:
+  name: Calculate Farming Contract Celastrus
   description: The farming contract completion time is calculated
   fields:
     username:
@@ -997,3 +1150,137 @@ trigger_active_notify:
       description: How many game ticks the player was idle before becoming active.
       selector:
         number:
+set_quests:
+  name: Set quests
+  description: Store the quest list and quest points, as read from the game by the RuneLite plugin.
+  fields:
+    username:
+      name: Username
+      description: The RuneScape username. Defaults to the integration's username.
+      example: thebossim
+      selector:
+        text:
+    quest_points:
+      name: Quest points
+      description: Current quest points.
+      example: 150
+      selector:
+        number:
+          min: 0
+          max: 1000
+    quest_points_total:
+      name: Total quest points
+      description: Quest points available in the game.
+      example: 300
+      selector:
+        number:
+          min: 0
+          max: 1000
+    quests:
+      name: Quests
+      description: "List of quests: name, state (NOT_STARTED, IN_PROGRESS or FINISHED), and optionally quest_points, members and type."
+      example: '[{"name": "Dragon Slayer I", "state": "FINISHED", "quest_points": 2, "members": false}]'
+      selector:
+        object:
+    replace:
+      name: Replace list
+      description: On (default), the list sent is the full quest list. Off, only the quests sent are updated.
+      default: true
+      selector:
+        boolean:
+
+set_achievement_diaries:
+  name: Set achievement diaries
+  description: Store achievement diary completion per area and tier.
+  fields:
+    username:
+      name: Username
+      description: The RuneScape username. Defaults to the integration's username.
+      selector:
+        text:
+    diaries:
+      name: Diaries
+      required: true
+      description: "List of area tiers: area, tier (easy, medium, hard, elite), complete, and optionally tasks_completed and tasks_total."
+      example: '[{"area": "Ardougne", "tier": "easy", "complete": true, "tasks_completed": 10, "tasks_total": 10}]'
+      selector:
+        object:
+
+set_combat_achievements:
+  name: Set combat achievements
+  description: Store combat achievement points, per-tier progress and completed task names.
+  fields:
+    username:
+      name: Username
+      description: The RuneScape username. Defaults to the integration's username.
+      selector:
+        text:
+    points:
+      name: Points
+      description: Current combat achievement points.
+      example: 520
+      selector:
+        number:
+          min: 0
+          max: 10000
+    tiers:
+      name: Tiers
+      description: "List of tiers: tier (easy to grandmaster), and optionally completed, total and points_required (points needed to unlock the tier's rewards)."
+      example: '[{"tier": "easy", "completed": 33, "total": 33, "points_required": 33}]'
+      selector:
+        object:
+    completed_tasks:
+      name: Completed tasks
+      description: Names of every completed combat task.
+      example: '["Whack-a-Mole", "Noxious Foe"]'
+      selector:
+        object:
+
+set_collection_log:
+  name: Set collection log
+  description: Store collection log totals and, optionally, the pages of one tab. Pages are merged by name, so they can be sent one at a time.
+  fields:
+    username:
+      name: Username
+      description: The RuneScape username. Defaults to the integration's username.
+      selector:
+        text:
+    obtained:
+      name: Obtained
+      description: Unique items obtained in the whole collection log.
+      example: 512
+      selector:
+        number:
+          min: 0
+          max: 5000
+    total:
+      name: Total
+      description: Unique items in the whole collection log.
+      example: 1699
+      selector:
+        number:
+          min: 0
+          max: 5000
+    tab:
+      name: Tab
+      description: The tab the pages belong to.
+      selector:
+        select:
+          options:
+            - Bosses
+            - Raids
+            - Clues
+            - Minigames
+            - Other
+    pages:
+      name: Pages
+      description: "List of pages: name, and optionally obtained, total, kill_count, kill_count_name, items (id, name, quantity) and item_ids (every item on the page)."
+      example: '[{"name": "Vorkath", "kill_count": 52, "kill_count_name": "Vorkath kills", "items": [{"id": 22006, "name": "Skeletal visage", "quantity": 1}], "item_ids": [22006, 11286, 22106, 21907, 22111]}]'
+      selector:
+        object:
+    replace:
+      name: Replace tab
+      description: Clear the tab's stored pages before storing the ones sent.
+      default: false
+      selector:
+        boolean:

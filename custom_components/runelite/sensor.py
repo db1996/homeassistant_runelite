@@ -29,6 +29,14 @@ from .sensors.last_quest import LastQuestSensor
 from .sensors.inventory import InventorySensor, EquipmentSensor
 from .sensors.current_activity import CurrentActivitySensor
 from .sensors.miscellania import MiscellaniaCofferSensor, MiscellaniaApprovalSensor
+from .sensors.account_progress import (
+    AchievementDiariesSensor,
+    CollectionLogSensor,
+    CollectionLogTabSensor,
+    CombatAchievementsSensor,
+    QuestsSensor,
+)
+from .const import COLLECTION_LOG_TABS
 from .helpers import sanitize
 
 DOMAIN = "runelite"
@@ -146,6 +154,14 @@ async def async_setup_entry(
     entities.append(CurrentActivitySensor(username))
     entities.append(MiscellaniaCofferSensor(username))
     entities.append(MiscellaniaApprovalSensor(username))
+
+    # Account progress, filled by the plugin through the runelite.set_* services.
+    entities.append(QuestsSensor(username))
+    entities.append(AchievementDiariesSensor(username))
+    entities.append(CombatAchievementsSensor(username))
+    entities.append(CollectionLogSensor(username))
+    for tab in COLLECTION_LOG_TABS:
+        entities.append(CollectionLogTabSensor(username, tab))
 
     async_add_entities(entities)
 
