@@ -33,7 +33,7 @@ NOTICES: dict[str, tuple[str, str]] = {
         "If you have automations for when you are not playing that compare `completion_time` "
         "with the current time, they may no longer fire. Change them to trigger on the sensor "
         "changing to `ready`.\n\n"
-        f"[What changed and how to update your automations]({DOCS_URL}/integration/updates/farming-ready.html)",
+        f"[What changed and how to update your automations]({DOCS_URL}/changelog/integration.html#farming-ready)",
     ),
 }
 
