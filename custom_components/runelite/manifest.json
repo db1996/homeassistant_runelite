@@ -2,10 +2,14 @@
   "domain": "runelite",
   "name": "Runelite",
   "codeowners": [
-      "@db1996"
+    "@db1996"
   ],
   "config_flow": true,
-  "dependencies": [],
+  "dependencies": [
+    "frontend",
+    "http",
+    "panel_custom"
+  ],
   "documentation": "https://github.com/db1996/homeassistant_runelite",
   "integration_type": "hub",
   "iot_class": "cloud_polling",

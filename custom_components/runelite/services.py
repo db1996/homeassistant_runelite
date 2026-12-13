@@ -39,7 +39,9 @@ AVAILABLE_CROP_TYPES = list(CROP_TYPE_DATA.keys())
 
 
 
-# Define the input schema for the set_patch_completion service
+# Define the input schema for the set_patch_completion service.
+# Extra fields are allowed: each sensor only reads the fields it knows, and a field from a newer
+# plugin must not make the whole set_multi_entity_data batch fail on an older integration.
 SET_ENTITY_DATA_SCHEMA = vol.Schema(
     {
         vol.Required("entity_id"): cv.entity_id,
@@ -73,6 +75,8 @@ SET_ENTITY_DATA_SCHEMA = vol.Schema(
         }]),
         vol.Optional("current_health"): vol.All(int, vol.Range(min=0, max=200)),
         vol.Optional("current_prayer"): vol.All(int, vol.Range(min=0, max=99)),
+        vol.Optional("max_health"): vol.All(int, vol.Range(min=0, max=200)),
+        vol.Optional("max_prayer"): vol.All(int, vol.Range(min=0, max=99)),
         vol.Optional("current_run_energy"): vol.All(int, vol.Range(min=0, max=100)),
         vol.Optional("current_special_attack"): vol.All(int, vol.Range(min=0, max=100)),
         vol.Optional("seconds"): vol.All(int, vol.Range(min=0, max=20000)),
@@ -109,7 +113,8 @@ SET_ENTITY_DATA_SCHEMA = vol.Schema(
         vol.Optional("threshold_time"): vol.Any("", cv.datetime),
         vol.Optional("empty_time"): vol.Any("", cv.datetime),
         vol.Optional("spending_paused_time"): vol.Any("", cv.datetime),
-    }
+    },
+    extra=vol.ALLOW_EXTRA,
 )
 
 COLLECTION_LOG_NOTIFY_SCHEMA = vol.Schema({

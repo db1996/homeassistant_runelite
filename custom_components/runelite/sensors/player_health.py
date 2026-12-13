@@ -45,10 +45,12 @@ class PlayerHealth(SensorEntity, RestoreEntity):
         last_state = await self.async_get_last_state()
         if last_state:
             self._current_health = last_state.attributes.get("current_health", self._current_health)
+            self._max_health = last_state.attributes.get("max_health", self._max_health)
 
     async def async_update(self) -> None:
         pass
 
     async def update_data(self, data: dict) -> None:
         self._current_health = data.get("current_health", self._current_health)
+        self._max_health = data.get("max_health", self._max_health)
         self.async_schedule_update_ha_state()

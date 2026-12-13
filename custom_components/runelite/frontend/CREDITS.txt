@@ -1,0 +1,2 @@
+Fonts: RuneStar fonts (https://github.com/RuneStar/fonts), CC0-1.0.
+Images in img/: from the Old School RuneScape Wiki; game artwork (c) Jagex. Personal use.

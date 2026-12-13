@@ -13,7 +13,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.data_entry_flow import FlowResult
 from homeassistant.config_entries import ConfigEntry
 
-from .const import DOMAIN
+from .const import DOMAIN, CONF_SHOW_SIDEBAR_PANEL, DEFAULT_SHOW_SIDEBAR_PANEL
 from .helpers import sanitize
 
 _LOGGER = logging.getLogger(__name__)
@@ -87,7 +87,7 @@ class RuneliteConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     @callback
     def async_get_options_flow(config_entry: ConfigEntry):
         """Initiate options flow instance."""
-        return RuneliteConfigFlow()
+        return RuneliteOptionsFlow()
 
 
 class ConfigFlow(config_entries.OptionsFlow):
@@ -134,4 +134,24 @@ class ConfigFlow(config_entries.OptionsFlow):
                 }
             ),
             errors=errors,
+        )
+
+
+class RuneliteOptionsFlow(config_entries.OptionsFlow):
+    """Options for an account: Settings > Devices & services > RuneLite > Configure."""
+
+    async def async_step_init(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        if user_input is not None:
+            return self.async_create_entry(data={**self.config_entry.options, **user_input})
+
+        current = self.config_entry.options.get(
+            CONF_SHOW_SIDEBAR_PANEL, DEFAULT_SHOW_SIDEBAR_PANEL
+        )
+        return self.async_show_form(
+            step_id="init",
+            data_schema=vol.Schema(
+                {vol.Required(CONF_SHOW_SIDEBAR_PANEL, default=current): bool}
+            ),
         )

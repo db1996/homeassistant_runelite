@@ -26,7 +26,8 @@ class PlayerPrayer(SensorEntity, RestoreEntity):
     @property
     def extra_state_attributes(self):
         return {
-            "current_prayer": self._current_prayer
+            "current_prayer": self._current_prayer,
+            "max_prayer": self._max_prayer,
         }
     
     @property
@@ -44,10 +45,12 @@ class PlayerPrayer(SensorEntity, RestoreEntity):
         last_state = await self.async_get_last_state()
         if last_state:
             self._current_prayer = last_state.attributes.get("current_prayer")
+            self._max_prayer = last_state.attributes.get("max_prayer", self._max_prayer)
 
     async def async_update(self) -> None:
         pass
 
     async def update_data(self, data: dict) -> None:
         self._current_prayer = data.get("current_prayer", self._current_prayer)
+        self._max_prayer = data.get("max_prayer", self._max_prayer)
         self.async_schedule_update_ha_state()

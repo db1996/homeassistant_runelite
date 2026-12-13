@@ -345,3 +345,7 @@ COMBAT_ACHIEVEMENT_TIERS = ["easy", "medium", "hard", "elite", "master", "grandm
 
 # Collection log top-level tabs. Each gets its own sensor so no single sensor gets too big.
 COLLECTION_LOG_TABS = ["Bosses", "Raids", "Clues", "Minigames", "Other"]
+
+# Sidebar panel (OSRS Hub card) option, on by default.
+CONF_SHOW_SIDEBAR_PANEL = "show_sidebar_panel"
+DEFAULT_SHOW_SIDEBAR_PANEL = True

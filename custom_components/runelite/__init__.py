@@ -2,19 +2,42 @@
 
 from __future__ import annotations
 
+import logging
+import re
+from pathlib import Path
+
+from homeassistant.components import frontend, panel_custom
+from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from .services import RuneLiteFarmingServices  # Import the service registration function
 from homeassistant.helpers import config_validation as cv
 from .coordinator import OsrsHighscoresCoordinator
+from .item_icons import async_setup_item_icons
 from .notices import async_show_new_notices
 
-from .const import DOMAIN
+from .const import DOMAIN, CONF_SHOW_SIDEBAR_PANEL, DEFAULT_SHOW_SIDEBAR_PANEL
+
+_LOGGER = logging.getLogger(__name__)
 
 DOMAIN = "runelite"
 PLATFORMS = [Platform.SENSOR, Platform.EVENT]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+# The OSRS Hub card and its assets are served by the integration from this url.
+FRONTEND_URL = "/runelite_frontend"
+FRONTEND_DIR = Path(__file__).parent / "frontend"
+PANEL_ELEMENT = "osrs-hub-panel"
+PANEL_ICON = "mdi:sword-cross"
+# Bump this when the files in frontend/ change, so browsers fetch the new panel script.
+FRONTEND_VERSION = "0.6.2"
+
+
+def panel_url_path(username: str) -> str:
+    """Sidebar url for an account, e.g. 'osrs-thebossim'."""
+    return "osrs-" + (re.sub(r"[^a-z0-9]+", "-", username.lower()).strip("-") or "account")
+
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up RuneLite Farming from a config entry."""
@@ -29,9 +52,60 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     RuneLiteFarmingServices(hass, entry)  # Register the services
 
+    await _async_register_static(hass)
+
+    if entry.options.get(CONF_SHOW_SIDEBAR_PANEL, DEFAULT_SHOW_SIDEBAR_PANEL):
+        await _async_register_panel(hass, entry)
+
     entry.async_on_unload(entry.add_update_listener(config_entry_update_listener))
 
     return True
+
+
+async def _async_register_static(hass: HomeAssistant) -> None:
+    """Serve the card files and the item icon cache once per Home Assistant run.
+
+    Always registered (not only with the sidebar panel), so dashboards using the card keep working.
+    """
+    if hass.data.get(f"{DOMAIN}_frontend_registered"):
+        return
+    await hass.http.async_register_static_paths(
+        [StaticPathConfig(FRONTEND_URL, str(FRONTEND_DIR), False)]
+    )
+    async_setup_item_icons(hass, DOMAIN)
+    hass.data[f"{DOMAIN}_frontend_registered"] = True
+
+
+async def _async_register_panel(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Add the OSRS Hub sidebar entry for this account."""
+    username = entry.data["username"]
+    url_path = panel_url_path(username)
+    _remove_panel(hass, url_path)  # in case a previous setup left it behind
+    await panel_custom.async_register_panel(
+        hass,
+        frontend_url_path=url_path,
+        webcomponent_name=PANEL_ELEMENT,
+        sidebar_title=f"OSRS {entry.title or username}",
+        sidebar_icon=PANEL_ICON,
+        module_url=f"{FRONTEND_URL}/osrs-hub-panel.js?v={FRONTEND_VERSION}",
+        embed_iframe=False,
+        require_admin=False,
+        config={
+            "username": username,
+            "asset_base": f"{FRONTEND_URL}/",
+            "startup_messages": [
+                "This sidebar entry is added by the RuneLite integration. To hide it, go to "
+                "<b>Settings &gt; Devices &amp; services &gt; RuneLite</b>, open this account's "
+                "<b>Configure</b> and turn off <b>Show OSRS Hub in the sidebar</b>."
+            ],
+        },
+    )
+    hass.data[DOMAIN][entry.entry_id]["panel"] = url_path
+
+
+def _remove_panel(hass: HomeAssistant, url_path: str) -> None:
+    if url_path in hass.data.get("frontend_panels", {}):
+        frontend.async_remove_panel(hass, url_path)
 
 
 async def config_entry_update_listener(hass: HomeAssistant, entry: ConfigEntry) -> None:
@@ -43,7 +117,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload a config entry."""
     unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unload_ok:
-        hass.data[DOMAIN].pop(entry.entry_id)
+        data = hass.data[DOMAIN].pop(entry.entry_id)
+        if data.get("panel"):
+            _remove_panel(hass, data["panel"])
     return unload_ok
 
 
@@ -53,7 +129,6 @@ async def async_setup(hass: HomeAssistant, config: dict):
     # and the update notices don't apply.
     fresh_install = not hass.config_entries.async_entries(DOMAIN)
     await async_show_new_notices(hass, fresh_install)
-
     if DOMAIN in config:
         for entry_config in config[DOMAIN]:
             hass.async_create_task(
