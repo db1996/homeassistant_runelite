@@ -15,5 +15,5 @@
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/db1996/homeassistant_runelite/issues",
   "requirements": [],
-  "version": "2026.12.121"
+  "version": "2026.12.13"
 }
