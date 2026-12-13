@@ -19,7 +19,7 @@
  *   startup_messages: ["..."]     # optional, extra help lines in the chat at startup
  */
 
-const CARD_VERSION = "0.6.2";
+const CARD_VERSION = "0.6.3";
 // Assets live next to this script, wherever it is served from (/local/osrs-card/ or the integration).
 const DEFAULT_BASE = new URL("./", import.meta.url).pathname;
 // Item icons come from the integration's local cache (downloaded once, then served by Home Assistant).
@@ -44,8 +44,6 @@ const TABS_TOP = [
   { id: "combat", icon: "combat_icon", title: "Boss log" },
   { id: "skills", icon: "skills_icon", title: "Skills" },
   { id: "quests", icon: "quest_list_tab_icon", title: "Quest List" },
-  { id: "inventory", icon: "inventory", title: "Inventory" },
-  { id: "equipment", icon: "worn_equipment", title: "Worn Equipment" },
   { id: "prayer", icon: "prayer_tab_icon", title: "Status" },
   { id: "slayer", icon: "slayer_icon", title: "Slayer" },
 ];
@@ -58,19 +56,6 @@ const TABS_BOTTOM = [
   { id: "settings", icon: "settings", title: "Settings" },
   { id: "chat", icon: "chat-channel", title: "Chat", mobileOnly: true },
 ];
-
-// Worn equipment layout: slot -> [column, row] on a 3x5 grid, like the game.
-const EQUIP_SLOTS = {
-  head: [2, 1], cape: [1, 2], amulet: [2, 2], ammo: [3, 2],
-  weapon: [1, 3], body: [2, 3], shield: [3, 3],
-  legs: [2, 4],
-  gloves: [1, 5], boots: [2, 5], ring: [3, 5],
-};
-const EQUIP_SLOT_ICON = {
-  head: "head_slot", cape: "cape_slot", amulet: "neck_slot", ammo: "ammo_slot",
-  weapon: "weapon_slot", body: "body_slot", shield: "shield_slot", legs: "legs_slot",
-  gloves: "hands_slot", boots: "feet_slot", ring: "ring_slot",
-};
 
 // Activity sensors that are not bosses, grouped like the collection log tabs.
 const RAIDS = ["chambers_of_xeric", "theatre_of_blood", "tombs_of_amascut"];
@@ -169,13 +154,6 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : "");
 // Stack sizes like in game: 1-99999, then 100K, then 10M.
 const shortQty = (n) => (n >= 1e7 ? `${Math.floor(n / 1e6)}M` : n >= 1e5 ? `${Math.floor(n / 1e3)}K` : String(n));
-
-// Item stack text, coloured like the game: yellow < 100K, white K, green M.
-function stackText(q) {
-  if (q < 100000) return { text: String(q), cls: "q-yellow" };
-  if (q < 10000000) return { text: `${Math.floor(q / 1000)}K`, cls: "q-white" };
-  return { text: `${Math.floor(q / 1000000)}M`, cls: "q-green" };
-}
 
 // Orb number colour: green when full, through yellow, to red when empty.
 function orbColor(frac) {
@@ -376,14 +354,8 @@ img { image-rendering: pixelated; }
 .total { grid-column: 1 / -1; height: 24px; text-align: center; line-height: 22px; color: var(--yellow);
   background: #000; border: 1px solid #3b342a; margin-top: 1px; }
 
-/* Inventory tab */
-.inv { display: grid; grid-template-columns: repeat(4, 42px); grid-auto-rows: 36px; justify-content: center; gap: 0 0; }
-.slot { position: relative; display: flex; align-items: center; justify-content: center; cursor: default; }
-.slot img { max-width: 36px; max-height: 32px; }
-.slot .q { position: absolute; left: 1px; top: -2px; font-family: "RS Plain 11"; }
-.q-yellow { color: var(--yellow); } .q-white { color: #fff; } .q-green { color: #00ff80; }
-
 /* Quest list, diaries, combat achievements, collection log */
+.q-yellow { color: var(--yellow); }
 .qs-done { color: #0dc10d; } .qs-prog { color: var(--yellow); } .qs-todo { color: #ff2a2a; }
 .p-list { margin-top: 6px; line-height: 15px; }
 .p-list > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 2px; }
@@ -413,13 +385,6 @@ img { image-rendering: pixelated; }
 .clog-item .q { position: absolute; left: 1px; top: -2px; font-family: "RS Plain 11"; text-shadow: 1px 1px 0 #000; }
 .window-layer.fullscreen .clog { grid-template-columns: 1fr; grid-template-rows: minmax(0, 35%) minmax(0, 1fr); }
 .window-layer.fullscreen .clog-page { padding: 6px; }
-
-/* Equipment tab */
-.equip { position: relative; width: 186px; height: 200px; margin: 4px auto 0; }
-.equip .eslot { position: absolute; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; }
-.equip .eslot.filled { background: #3c3428; border: 1px solid #1f1b15; box-shadow: inset 1px 1px 0 #564b3c, inset -1px -1px 0 #2a241c; }
-.equip .eslot.filled img { max-width: 32px; max-height: 30px; }
-.equip .lines { position: absolute; inset: 0; pointer-events: none; }
 
 /* Tooltip (yellow box, like the skills tab) */
 .tooltip { position: absolute; z-index: 50; pointer-events: none; display: none; padding: 2px 4px;
@@ -906,8 +871,6 @@ class OsrsHubCard extends HTMLElement {
     if (!this._hass) { inner.innerHTML = `<div class="p-empty">Loading…</div>`; return; }
     const r = {
       skills: () => this._panelSkills(),
-      inventory: () => this._panelInventory(),
-      equipment: () => this._panelEquipment(),
       combat: () => this._panelCombat(),
       slayer: () => this._panelSlayer(),
       prayer: () => this._panelStatus(),
@@ -943,48 +906,6 @@ class OsrsHubCard extends HTMLElement {
     }).join("");
     const total = this._st("skill_total")?.attributes;
     return `<div class="skills">${cells}<div class="total" data-tip="${esc(`Total XP: ${fmt(total?.xp)}`)}">Total level: ${fmt(total?.level)}</div></div>`;
-  }
-
-  _panelInventory() {
-    const a = this._st("inventory")?.attributes;
-    if (!a) return this._panelPlaceholder("Inventory", "No inventory data yet.");
-    const slots = new Array(a.total_slots || 28).fill(null);
-    for (const it of a.items || []) if (it.slot >= 0 && it.slot < slots.length) slots[it.slot] = it;
-    return `<div class="inv">${slots.map((it) => {
-      if (!it) return `<div class="slot"></div>`;
-      const q = it.quantity > 1 || it.noted ? stackText(it.quantity) : null;
-      return `<div class="slot" data-hover="Use|${esc(it.name)}" data-tip="${esc(`${it.name}${it.quantity > 1 ? ` x ${fmt(it.quantity)}` : ""}`)}">
-        <img src="${ITEM_ICON(it.id)}" alt="${esc(it.name)}" loading="lazy">${q ? `<span class="q ${q.cls}">${q.text}</span>` : ""}
-      </div>`;
-    }).join("")}</div>`;
-  }
-
-  _panelEquipment() {
-    const worn = this._st("equipment")?.attributes?.worn || {};
-    const cell = 52, off = 23;
-    const pos = (slot) => {
-      const [c, r] = EQUIP_SLOTS[slot];
-      return { x: off + (c - 1) * cell, y: (r - 1) * 40 };
-    };
-    const slots = Object.keys(EQUIP_SLOTS).map((slot) => {
-      const { x, y } = pos(slot);
-      const it = worn[slot];
-      if (!it) return `<div class="eslot" style="left:${x}px;top:${y}px" data-hover="${cap(slot)} slot"><img src="${this._img("ui/" + EQUIP_SLOT_ICON[slot])}"></div>`;
-      const q = it.quantity > 1 ? stackText(it.quantity) : null;
-      return `<div class="eslot filled" style="left:${x}px;top:${y}px" data-hover="Remove|${esc(it.name)}" data-tip="${esc(it.name)}">
-        <img src="${ITEM_ICON(it.id)}" alt="${esc(it.name)}" loading="lazy">${q ? `<span class="q ${q.cls}" style="position:absolute;left:1px;top:-2px">${q.text}</span>` : ""}
-      </div>`;
-    }).join("");
-    // Connecting lines between slots, like the game.
-    const line = (x1, y1, x2, y2) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#1f1b15" stroke-width="3"/>`;
-    const mid = (slot) => { const { x, y } = pos(slot); return [x + 18, y + 18]; };
-    const lines = [
-      [mid("head"), mid("amulet")], [mid("amulet"), mid("body")], [mid("body"), mid("legs")], [mid("legs"), mid("boots")],
-      [mid("cape"), mid("amulet")], [mid("amulet"), mid("ammo")],
-      [mid("weapon"), mid("body")], [mid("body"), mid("shield")],
-      [mid("weapon"), mid("gloves")], [mid("shield"), mid("ring")],
-    ].map(([[a, b], [c, d]]) => line(a, b, c, d)).join("");
-    return `<div class="equip"><svg class="lines" width="186" height="200">${lines}</svg>${slots}</div>`;
   }
 
   _activities() {

@@ -13,6 +13,8 @@ from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from .services import RuneLiteFarmingServices  # Import the service registration function
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import entity_registry as er
+from .helpers import sanitize
 from .coordinator import OsrsHighscoresCoordinator
 from .item_icons import async_setup_item_icons
 from .notices import async_show_new_notices
@@ -31,7 +33,11 @@ FRONTEND_DIR = Path(__file__).parent / "frontend"
 PANEL_ELEMENT = "osrs-hub-panel"
 PANEL_ICON = "mdi:sword-cross"
 # Bump this when the files in frontend/ change, so browsers fetch the new panel script.
-FRONTEND_VERSION = "0.6.2"
+FRONTEND_VERSION = "0.6.3"
+
+# Sensors that were removed from the integration; their registry entries are cleaned up on setup.
+# Inventory and equipment: the Plugin Hub doesn't allow the plugin to export them.
+REMOVED_SENSORS = ("inventory", "equipment")
 
 
 def panel_url_path(username: str) -> str:
@@ -49,6 +55,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await coordinator.async_config_entry_first_refresh()
     hass.data[DOMAIN][entry.entry_id]["coordinator"] = coordinator
 
+    _remove_old_entities(hass, username)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     RuneLiteFarmingServices(hass, entry)  # Register the services
 
@@ -60,6 +67,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     entry.async_on_unload(entry.add_update_listener(config_entry_update_listener))
 
     return True
+
+
+def _remove_old_entities(hass: HomeAssistant, username: str) -> None:
+    """Remove the registry entries of sensors this integration no longer creates."""
+    registry = er.async_get(hass)
+    for key in REMOVED_SENSORS:
+        entity_id = registry.async_get_entity_id(
+            "sensor", DOMAIN, sanitize(f"runelite_{username}_{key}")
+        )
+        if entity_id:
+            _LOGGER.info("Removing %s: the integration no longer provides it", entity_id)
+            registry.async_remove(entity_id)
 
 
 async def _async_register_static(hass: HomeAssistant) -> None:

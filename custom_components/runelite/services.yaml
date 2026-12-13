@@ -1290,5 +1290,5 @@ prefetch_item_icons:
   description: >-
     Download the item icons used by the OSRS Hub card into Home Assistant's local icon cache
     (.storage/runelite/item_icons) in one go. It uses every item the RuneLite sensors know about:
-    the synced collection log, farming crops and inventory/equipment. Icons that are already cached
+    the synced collection log and farming crops. Icons that are already cached
     are skipped. Optional: icons are also downloaded automatically the first time they are shown.

@@ -6,7 +6,7 @@ the first request downloads it from RuneLite's static cache and stores it under
 served from disk. Users who never open the card never download anything.
 
 The optional service runelite.prefetch_item_icons fills the cache in one go from the account's
-synced collection log, farming and inventory/equipment sensors.
+synced collection log and farming sensors.
 """
 
 from __future__ import annotations
@@ -154,9 +154,6 @@ def _ids_from_states(hass: HomeAssistant) -> set[int]:
         for p in a.get("patches") or []:
             if isinstance(p, dict):
                 add(p.get("item_id"))
-        for it in a.get("items") or []:
-            if isinstance(it, dict):
-                add(it.get("id"))
     return ids
 
 

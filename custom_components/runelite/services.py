@@ -10,7 +10,6 @@ from custom_components.runelite.sensors.player_status import PlayerStatus
 from custom_components.runelite.sensors.player_status_effects import PlayerStatusEffects
 from custom_components.runelite.sensors.slayer_task import SlayerTaskSensor
 from custom_components.runelite.sensors.last_quest import LastQuestSensor
-from custom_components.runelite.sensors.inventory import InventorySensor, EquipmentSensor
 from custom_components.runelite.sensors.current_activity import CurrentActivitySensor
 from custom_components.runelite.sensors.miscellania import MiscellaniaCofferSensor, MiscellaniaApprovalSensor
 from homeassistant.core import HomeAssistant, ServiceCall, callback
@@ -98,10 +97,6 @@ SET_ENTITY_DATA_SCHEMA = vol.Schema(
         vol.Optional("quest_points"): vol.All(int, vol.Range(min=0)),
         vol.Optional("completed"): vol.All(int, vol.Range(min=0)),
         vol.Optional("total"): vol.All(int, vol.Range(min=0)),
-        vol.Optional("items"): vol.All([dict]),
-        vol.Optional("used_slots"): vol.All(int, vol.Range(min=0, max=28)),
-        vol.Optional("free_slots"): vol.All(int, vol.Range(min=0, max=28)),
-        vol.Optional("worn"): dict,
         vol.Optional("activity"): cv.string,
         # Miscellania sensors. Times are sent empty when they no longer apply.
         vol.Optional("coffer"): vol.All(int, vol.Range(min=0, max=7500000)),
@@ -135,6 +130,9 @@ SET_MULTI_ENTITY_DATA_SCHEMA = vol.Schema(
         )
     }
 )
+
+# Sensors that were removed: inventory and equipment (not allowed on the Plugin Hub).
+REMOVED_ENTITY_SUFFIXES = ("_inventory", "_equipment")
 
 # ---------- Account progress (sent by the plugin, read from the game) ----------
 
@@ -610,6 +608,10 @@ class RuneLiteFarmingServices:
 
     async def async_update_entity_data(self, entity_id: str, data: dict) -> None:
         """Set data for a specific entity."""
+        # Plugin versions before 2026.12.13 still send these; the sensors were removed.
+        if entity_id and entity_id.endswith(REMOVED_ENTITY_SUFFIXES):
+            _LOGGER.debug("Ignoring data for removed sensor %s", entity_id)
+            return
         integration_data = self.hass.data.get(DOMAIN, {})
         # Try to resolve entity by unique_id first (object_id without domain),
         # then by the provided entity_id. Also try a sanitized form of the id.
@@ -639,7 +641,7 @@ class RuneLiteFarmingServices:
             # get instance of the sensor entity
             if isinstance(sensor_entity, (FarmingPatchTypeSensor, FarmingContractSensor, FarmingTickOffsetSensor, BirdhousesSensor, DailySensor, OsrsActivitySensor, OsrsSkillSensor, CompostBinSensor,
                                           PlayerRunEnergy, PlayerHealth, PlayerPrayer, PlayerSpecialAttack, PlayerStatusEffects, PlayerStatus, OsrsSkillSensor, AgressionSensor,
-                                          SlayerTaskSensor, LastQuestSensor, InventorySensor, EquipmentSensor, CurrentActivitySensor,
+                                          SlayerTaskSensor, LastQuestSensor, CurrentActivitySensor,
                                           MiscellaniaCofferSensor, MiscellaniaApprovalSensor)):
                 _LOGGER.debug(f"Updating entity '{entity_id}' (lookup keys: {lookup_keys}) with data: {data}")
                 await sensor_entity.update_data(data)

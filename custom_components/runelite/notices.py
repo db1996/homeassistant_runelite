@@ -35,6 +35,14 @@ NOTICES: dict[str, tuple[str, str]] = {
         "changing to `ready`.\n\n"
         f"[What changed and how to update your automations]({DOCS_URL}/changelog/integration.html#farming-ready)",
     ),
+    "inventory_equipment_removed": (
+        "RuneLite: inventory and equipment sensors removed",
+        "The inventory and equipment sensors are removed. The RuneLite Plugin Hub doesn't allow "
+        "the plugin to export this much player information, so the plugin no longer sends them.\n\n"
+        "If a dashboard or automation uses `sensor.runelite_<username>_inventory` or "
+        "`sensor.runelite_<username>_equipment`, remove those parts.\n\n"
+        f"[What changed]({DOCS_URL}/changelog/integration.html#inventory-removed)",
+    ),
 }
 
 

@@ -26,7 +26,6 @@ from .sensors.compost_bin import CompostBinSensor
 from .sensors.aggression import AgressionSensor
 from .sensors.slayer_task import SlayerTaskSensor
 from .sensors.last_quest import LastQuestSensor
-from .sensors.inventory import InventorySensor, EquipmentSensor
 from .sensors.current_activity import CurrentActivitySensor
 from .sensors.miscellania import MiscellaniaCofferSensor, MiscellaniaApprovalSensor
 from .sensors.account_progress import (
@@ -149,8 +148,6 @@ async def async_setup_entry(
     last_quest_entity = LastQuestSensor(username)
     entities.append(last_quest_entity)
 
-    entities.append(InventorySensor(username))
-    entities.append(EquipmentSensor(username))
     entities.append(CurrentActivitySensor(username))
     entities.append(MiscellaniaCofferSensor(username))
     entities.append(MiscellaniaApprovalSensor(username))
