@@ -14,12 +14,12 @@
  *
  * Config:
  *   type: custom:osrs-hub-card
- *   username: thebossim          # as used in the sensor entity ids
+ *   username: thebossim          # the account name set up in the integration
  *   asset_base: /local/osrs-card/ # optional, defaults to the folder this script is loaded from
  *   startup_messages: ["..."]     # optional, extra help lines in the chat at startup
  */
 
-const CARD_VERSION = "0.6.3";
+const CARD_VERSION = "0.6.4";
 // Assets live next to this script, wherever it is served from (/local/osrs-card/ or the integration).
 const DEFAULT_BASE = new URL("./", import.meta.url).pathname;
 // Item icons come from the integration's local cache (downloaded once, then served by Home Assistant).
@@ -493,10 +493,13 @@ class OsrsHubCard extends HTMLElement {
   }
 
   setConfig(config) {
-    if (!config || !config.username) throw new Error("osrs-hub-card: set 'username' (as used in the sensor entity ids)");
+    if (!config || !config.username) throw new Error("osrs-hub-card: set 'username' (the account name set up in the RuneLite integration)");
     this._config = config;
     this._base = (config.asset_base || DEFAULT_BASE).replace(/\/?$/, "/");
     this._user = String(config.username).toLowerCase().replace(/[\s-]+/g, "_");
+    this._entityMap = null;
+    this._mapSource = null;
+    this._sig = "";
     loadFonts(this._base);
     this._build();
   }
@@ -505,16 +508,53 @@ class OsrsHubCard extends HTMLElement {
   getGridOptions() { return { columns: "full", rows: "auto" }; }
 
   // ---------- entity helpers ----------
-  _id(suffix) { return `sensor.runelite_${this._user}_${suffix}`; }
+  // The integration tells which entity ids belong to the account, because Home Assistant can put the area
+  // name in them and users can rename them. The default id is only a guess for when it can't tell.
+  _id(suffix, domain = "sensor") {
+    return this._entityMap?.[domain]?.[suffix] || `${domain}.runelite_${this._user}_${suffix}`;
+  }
   _st(suffix) { return this._hass?.states[this._id(suffix)]; }
   _attr(suffix, key) { return this._st(suffix)?.attributes?.[key]; }
   _img(path) { return `${this._base}img/${path}.png`; }
 
+  // The account's entities that have a state: [{ domain, key, id }].
   _runeliteEntities() {
     if (!this._hass) return [];
-    const pre1 = `sensor.runelite_${this._user}_`;
-    const pre2 = `event.runelite_${this._user}_`;
-    return Object.keys(this._hass.states).filter((e) => e.startsWith(pre1) || e.startsWith(pre2));
+    const states = this._hass.states;
+    const out = [];
+    for (const domain of ["sensor", "event"]) {
+      const known = Object.entries(this._entityMap?.[domain] || {});
+      if (known.length) {
+        for (const [key, id] of known) if (states[id]) out.push({ domain, key, id });
+      } else {
+        const pre = `${domain}.runelite_${this._user}_`;
+        for (const id of Object.keys(states)) if (id.startsWith(pre)) out.push({ domain, key: id.slice(pre.length), id });
+      }
+    }
+    return out;
+  }
+
+  // Load the entity ids, and load them again when the entity registry changed (hass.entities is replaced then).
+  async _loadEntityMap() {
+    const source = this._hass.entities;
+    if (this._mapSource === source || Date.now() < (this._mapRetryAt || 0)) return;
+    this._mapSource = source;
+    const user = this._user;
+    // Ignore the answer if the registry or the account changed while waiting for it.
+    const current = () => this._mapSource === source && this._user === user;
+    try {
+      const map = await this._hass.callWS({ type: "runelite/entity_map", username: this._config.username });
+      if (!current()) return;
+      this._entityMap = map;
+      this._sig = "";
+      this.hass = this._hass;
+    } catch (err) {
+      // For example while the integration is still starting: try again on a later update.
+      if (!current()) return;
+      this._mapSource = null;
+      this._mapRetryAt = Date.now() + 5000;
+      console.warn("osrs-hub-card: could not load the entity ids", err);
+    }
   }
 
   // ---------- skeleton ----------
@@ -622,8 +662,9 @@ class OsrsHubCard extends HTMLElement {
   set hass(hass) {
     this._hass = hass;
     if (!this.$) return;
+    this._loadEntityMap();
     const ents = this._runeliteEntities();
-    const sig = ents.map((e) => hass.states[e]?.last_updated).join("|");
+    const sig = ents.map((e) => hass.states[e.id].last_updated).join("|");
     if (sig === this._sig) return;
     this._sig = sig;
     this._detectChanges(ents);
@@ -646,19 +687,21 @@ class OsrsHubCard extends HTMLElement {
   // Turn new event-entity states and level increases into chat messages and popups.
   _detectChanges(ents) {
     const first = !this._initialised;
-    for (const e of ents) {
-      const st = this._hass.states[e];
-      if (e.startsWith("event.")) {
-        const prev = this._seenEvents[e];
-        this._seenEvents[e] = st.state;
-        if (first || prev === st.state || !st.state || st.state === "unknown" || st.state === "unavailable") continue;
-        this._handleEvent(e.split(`runelite_${this._user}_`)[1], st.attributes);
-      } else if (e.includes("_skill_") && !e.endsWith("_skill_total")) {
+    for (const { domain, key, id } of ents) {
+      const st = this._hass.states[id];
+      if (domain === "event") {
+        const prev = this._seenEvents[key];
+        this._seenEvents[key] = st.state;
+        // No previous state: the entity was only just found, so this event may be an old one.
+        if (first || prev === undefined || prev === st.state || !st.state || st.state === "unknown" || st.state === "unavailable") continue;
+        this._handleEvent(key, st.attributes);
+      } else if (key.startsWith("skill_") && key !== "skill_total") {
+        const skill = key.slice("skill_".length);
         const lvl = Number(st.attributes?.level);
-        const prev = this._seenLevels[e];
-        this._seenLevels[e] = lvl;
-        if (!first && prev && lvl > prev) {
-          this.levelUp(e.split("_skill_")[1], lvl);
+        const prev = this._seenLevels[skill];
+        this._seenLevels[skill] = lvl;
+        if (!first && prev && lvl > prev && !this._announced(skill, lvl)) {
+          this.levelUp(skill, lvl);
         }
       }
     }
@@ -666,6 +709,10 @@ class OsrsHubCard extends HTMLElement {
 
   _handleEvent(kind, a) {
     switch (kind) {
+      case "level_up":
+        // Live level-up from the plugin. The skill sensor catches up later and is skipped then.
+        if (a.skill && a.level && !this._announced(String(a.skill).toLowerCase(), Number(a.level))) this.levelUp(String(a.skill).toLowerCase(), Number(a.level));
+        break;
       case "collection_log":
         this.notify({ title: "Collection log", icon: "ui/collection_log_icon", body: `New item:<br><span class="hl">${esc(a.item_name)}</span>` });
         this._chatMsg("drops", `New item added to your collection log: ${esc(a.item_name)}`, "notice");
@@ -709,6 +756,15 @@ class OsrsHubCard extends HTMLElement {
     area.appendChild(el);
     while (area.children.length > 3) area.firstChild.remove();
     setTimeout(remove, timeout);
+  }
+
+  // True if this skill/level was already shown; marks it as shown otherwise.
+  _announced(skill, level) {
+    this._levelsShown = this._levelsShown || new Set();
+    const key = `${skill}:${level}`;
+    if (this._levelsShown.has(key)) return true;
+    this._levelsShown.add(key);
+    return false;
   }
 
   levelUp(skill, level) {
@@ -910,12 +966,10 @@ class OsrsHubCard extends HTMLElement {
 
   _activities() {
     const out = [];
-    const pre = `sensor.runelite_${this._user}_`;
-    for (const [e, st] of Object.entries(this._hass.states)) {
-      if (!e.startsWith(pre)) continue;
-      const a = st.attributes || {};
+    for (const { domain, key, id } of this._runeliteEntities()) {
+      if (domain !== "sensor") continue;
+      const a = this._hass.states[id].attributes || {};
       if (!("score" in a) || !("rank" in a) || "level" in a) continue;
-      const key = e.slice(pre.length);
       let group = "Bosses";
       if (key.startsWith("clue_scrolls")) group = "Clues";
       else if (RAIDS.some((r) => key.startsWith(r))) group = "Raids";
@@ -1027,7 +1081,7 @@ class OsrsHubCard extends HTMLElement {
   }
 
   _panelCollection() {
-    const ev = this._hass.states[`event.runelite_${this._user}_collection_log`];
+    const ev = this._hass.states[this._id("collection_log", "event")];
     const a = this._st("collection_log")?.attributes;
     const logged = this._st("collections_logged")?.attributes;
     const head = a?.total
@@ -1064,7 +1118,7 @@ class OsrsHubCard extends HTMLElement {
 
   // ---------- collection log window ----------
   // Like the in-game log: page list on the left, the selected page's items on the right.
-  // Data comes from sensor.runelite_<user>_collection_log_<tab> (pages: {name: {items, item_ids, obtained, total}}).
+  // Data comes from the collection_log_<tab> sensors (pages: {name: {items, item_ids, obtained, total}}).
   _clogWindow(tab) {
     const a = this._st(`collection_log_${tab.toLowerCase()}`)?.attributes;
     const pages = a?.pages || {};

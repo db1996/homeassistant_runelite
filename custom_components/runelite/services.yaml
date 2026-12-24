@@ -1055,6 +1055,52 @@ trigger_achievement_diary_notify:
       selector:
         text:
 
+trigger_level_up_notify:
+  name: Level Up Notify
+  description: >-
+    Live level-up from the plugin (StatChanged). Fires the runelite_level_up_notify event and the
+    "Level up" event entity, so the OSRS Hub card shows the level-up right away instead of waiting
+    for the highscores.
+  fields:
+    skill:
+      required: true
+      name: Skill
+      description: Skill name, e.g. mining (case doesn't matter).
+      selector:
+        text:
+    level:
+      required: true
+      name: Level
+      description: The new level (1-126, virtual levels allowed).
+      selector:
+        number:
+          min: 1
+          max: 126
+    xp:
+      required: false
+      name: XP
+      description: Total XP in the skill after levelling.
+      selector:
+        number:
+          min: 0
+          max: 200000000
+          mode: box
+    total_level:
+      required: false
+      name: Total level
+      description: Total level after levelling.
+      selector:
+        number:
+          min: 0
+          max: 2500
+          mode: box
+    username:
+      required: false
+      name: Username
+      description: Account name; defaults to the integration's username.
+      selector:
+        text:
+
 trigger_quest_complete_notify:
   name: Quest Complete Notify
   description: Notifies about a newly completed quest.

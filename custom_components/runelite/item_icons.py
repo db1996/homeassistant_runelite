@@ -19,7 +19,10 @@ from aiohttp import ClientError, ClientTimeout, web
 
 from homeassistant.components.http import HomeAssistantView
 from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+
+from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -136,8 +139,8 @@ def _ids_from_states(hass: HomeAssistant) -> set[int]:
         except (TypeError, ValueError):
             pass
 
-    for st in hass.states.async_all("sensor"):
-        if not st.entity_id.startswith("sensor.runelite_"):
+    for entity in er.async_get(hass).entities.values():
+        if entity.platform != DOMAIN or (st := hass.states.get(entity.entity_id)) is None:
             continue
         a = st.attributes
         pages = a.get("pages")

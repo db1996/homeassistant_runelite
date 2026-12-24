@@ -6,7 +6,7 @@ import logging
 import re
 from pathlib import Path
 
-from homeassistant.components import frontend, panel_custom
+from homeassistant.components import frontend, panel_custom, websocket_api
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
@@ -16,6 +16,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import entity_registry as er
 from .helpers import sanitize
 from .coordinator import OsrsHighscoresCoordinator
+from .entity_map import ws_entity_map
 from .item_icons import async_setup_item_icons
 from .notices import async_show_new_notices
 
@@ -33,7 +34,7 @@ FRONTEND_DIR = Path(__file__).parent / "frontend"
 PANEL_ELEMENT = "osrs-hub-panel"
 PANEL_ICON = "mdi:sword-cross"
 # Bump this when the files in frontend/ change, so browsers fetch the new panel script.
-FRONTEND_VERSION = "0.6.3"
+FRONTEND_VERSION = "0.6.4"
 
 # Sensors that were removed from the integration; their registry entries are cleaned up on setup.
 # Inventory and equipment: the Plugin Hub doesn't allow the plugin to export them.
@@ -144,6 +145,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 async def async_setup(hass: HomeAssistant, config: dict):
     """Set up the RuneLite Farming component (for YAML import)."""
+    websocket_api.async_register_command(hass, ws_entity_map)
     # Runs once per start. Without config entries yet, this is a fresh install
     # and the update notices don't apply.
     fresh_install = not hass.config_entries.async_entries(DOMAIN)

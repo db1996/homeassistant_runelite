@@ -19,7 +19,7 @@ from .sensor import FarmingPatchTypeSensor, FarmingContractSensor, FarmingTickOf
 from datetime import datetime, timedelta, timezone
 from .const import DOMAIN, PATCH_TYPE_DATA, CROP_TYPE_DATA, DAILY_SENSORS  # Import constants
 from .patch_calculator import PatchCalculator  # Import your calculator function
-from .helpers import sanitize
+from .helpers import find_by_entity_id, sanitize
 from .event import RuneliteEventEntity, event_unique_id
 from .sensors.account_base import AccountDataSensor
 from .const import (
@@ -604,6 +604,9 @@ class RuneLiteFarmingServices:
             for key in (object_id, entity_id, sanitize(entity_id)):
                 if key in entities_map:
                     return entities_map[key]
+            entity = find_by_entity_id(entities_map, entity_id)
+            if entity is not None:
+                return entity
         return None
 
     async def async_update_entity_data(self, entity_id: str, data: dict) -> None:
@@ -638,6 +641,8 @@ class RuneLiteFarmingServices:
                 sensor_entity = entities_map.get(key)
                 if sensor_entity is not None:
                     break
+            if sensor_entity is None:
+                sensor_entity = find_by_entity_id(entities_map, entity_id)
             # get instance of the sensor entity
             if isinstance(sensor_entity, (FarmingPatchTypeSensor, FarmingContractSensor, FarmingTickOffsetSensor, BirdhousesSensor, DailySensor, OsrsActivitySensor, OsrsSkillSensor, CompostBinSensor,
                                           PlayerRunEnergy, PlayerHealth, PlayerPrayer, PlayerSpecialAttack, PlayerStatusEffects, PlayerStatus, OsrsSkillSensor, AgressionSensor,
